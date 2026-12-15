@@ -2,6 +2,11 @@
 
 The latest release is on the [Releases page](https://github.com/msfbeast/reset/releases/latest). Older builds are kept but not listed; this file is the history.
 
+## 0.3.29 — a lighter dashboard
+
+- The dashboard now uses about 4 MB of graphics memory while it's open, down from about 260 MB. The half-circle window arc in the top card was making macOS draw the whole window on the GPU; it's now drawn a lighter way and looks the same. With the dashboard open, Reset uses about 220 MB in all instead of about 500 MB.
+- Reset hands freed memory back to macOS after each usage scan and after a window closes, so it no longer stays at its high point for days. It also keeps a small memory log (memory-log.txt in Reset's Application Support folder) to help track down any memory problem you report.
+
 ## 0.3.28 — memory, properly
 
 - Closing the dashboard (or Settings) now releases it. A closed window used to keep its content and redraw it every second, so once the dashboard had been opened Reset stayed around 440 MB and 6% CPU. Now it drops back to about 70–140 MB and 2–3% within seconds of closing, and reloads when you open it again. The dashboard still uses more memory while it's open.

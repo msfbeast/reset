@@ -183,6 +183,8 @@ final class UsageStore {
                           failedTools: r.failedTools, compactions: r.compactions)
                 self.format = Self.simulatedFormat ?? r.format
                 self.loading = false
+                // A scan briefly holds two copies of every call on record; give the freed pages back.
+                MemoryWatch.relieve("usage scan")
                 self.lastScan = Date()
                 // Test hook: `--args -renderWasteCard /path/card.png` writes the "where it went" card once.
                 if let path = UserDefaults.standard.string(forKey: "renderWasteCard") {

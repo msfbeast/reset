@@ -40,7 +40,13 @@ final class WindowVisibilityView: NSView {
     static var loaded: [String: Bool] = [:]
     private var report: (Bool) -> Void = { _ in }
     private func set(_ shown: Bool) {
-        Self.loaded[window?.title.isEmpty == false ? window!.title : "menu"] = shown
+        let name = window?.title.isEmpty == false ? window!.title : "menu"
+        if Self.loaded[name] != shown {
+            MemoryWatch.log("\(name) \(shown ? "shown" : "dropped")")
+            // A closed window's content is gone; so can the memory it used be.
+            if !shown { MemoryWatch.relieve("\(name) closed") }
+        }
+        Self.loaded[name] = shown
         report(shown)
     }
     private var observer: NSObjectProtocol?

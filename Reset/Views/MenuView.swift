@@ -60,6 +60,8 @@ struct MenuView: View {
             }
         )
         .environment(\.colorScheme, .dark)
+        // For tracing memory: what the graphics memory follows (see MemoryWatch).
+        .onAppear { MemoryWatch.log("menu opened") }
     }
 
     // MARK: Header

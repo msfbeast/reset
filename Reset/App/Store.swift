@@ -167,6 +167,7 @@ final class Store {
         mascots.attach(self)
         keepAwake.start()
         updater.start()
+        if !Demo.isOn && !AppDelegate.underTest { MemoryWatch.start() }
         usage.start()
         CursorSource.onUpdate = { [weak self] in self?.cursorUpdated() }
         refresh()

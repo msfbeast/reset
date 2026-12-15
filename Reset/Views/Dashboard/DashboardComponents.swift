@@ -82,26 +82,45 @@ struct WindowArc: View {
     var lineWidth: CGFloat = 2.5
 
     var body: some View {
-        Canvas { ctx, size in
+        // Shapes, not a Canvas: in the dashboard's hero card the Canvas put the whole window on the GPU, about
+        // 260 MB of graphics memory while the dashboard was open. The drawing is the same.
+        GeometryReader { g in
+            let size = g.size
             // The "now" dot is sized for the hero; in the sidebar's 22-point arc it covered the whole arc, so small
             // arcs get a dot just wider than their line and room for it.
             let small = min(size.width / 2, size.height) < 30
             let dot: CGFloat = small ? lineWidth * 1.4 : 6, halo: CGFloat = small ? lineWidth * 2.2 : 11
             let r = small ? min(size.width / 2 - halo, size.height - halo - 2) : min(size.width / 2 - 6, size.height - 8)
             let c = CGPoint(x: size.width / 2, y: size.height - 2)
-            func pt(_ t: Double) -> CGPoint { CGPoint(x: c.x - r * cos(.pi * t), y: c.y - r * sin(.pi * t)) }
-            var track = Path()
-            track.addArc(center: c, radius: r, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
-            ctx.stroke(track, with: .color(.white.opacity(0.16)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 6]))
             let p = min(1, max(0, progress))
-            guard p > 0 else { return }
-            var lit = Path()
-            lit.addArc(center: c, radius: r, startAngle: .degrees(180), endAngle: .degrees(180 + 180 * p), clockwise: false)
-            ctx.stroke(lit, with: .color(color), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-            let d = pt(p)
-            ctx.fill(Path(ellipseIn: CGRect(x: d.x - halo, y: d.y - halo, width: halo * 2, height: halo * 2)), with: .color(color.opacity(0.25)))
-            ctx.fill(Path(ellipseIn: CGRect(x: d.x - dot, y: d.y - dot, width: dot * 2, height: dot * 2)), with: .color(.white))
+            let d = CGPoint(x: c.x - r * cos(.pi * p), y: c.y - r * sin(.pi * p))
+            ZStack {
+                ArcPath(center: c, radius: r, fraction: 1)
+                    .stroke(.white.opacity(0.16), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 6]))
+                if p > 0 {
+                    ArcPath(center: c, radius: r, fraction: p)
+                        .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    DotPath(rect: CGRect(x: d.x - halo, y: d.y - halo, width: halo * 2, height: halo * 2)).fill(color.opacity(0.25))
+                    DotPath(rect: CGRect(x: d.x - dot, y: d.y - dot, width: dot * 2, height: dot * 2)).fill(.white)
+                }
+            }
         }
+    }
+
+    /// The top half of a circle from the left, `fraction` of the way round, in the view's own coordinates.
+    private struct ArcPath: Shape {
+        var center: CGPoint, radius: CGFloat, fraction: Double
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.addArc(center: center, radius: radius, startAngle: .degrees(180), endAngle: .degrees(180 + 180 * fraction), clockwise: false)
+            return path
+        }
+    }
+
+    /// A circle at a fixed place in the view.
+    private struct DotPath: Shape {
+        var rect: CGRect
+        func path(in _: CGRect) -> Path { Path(ellipseIn: rect) }
     }
 }
 

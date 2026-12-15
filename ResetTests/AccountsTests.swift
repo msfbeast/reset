@@ -445,3 +445,26 @@ final class TodayStripTests: XCTestCase {
         XCTAssertEqual(UsageStore.windows(all, for: nil, main: true, others: []).count, 5, "one account: all of them")
     }
 }
+
+/// Reset reads its own memory, and its memory log stays small.
+final class MemoryWatchTests: XCTestCase {
+    func testReadsItsOwnFootprint() throws {
+        let r = try XCTUnwrap(MemoryWatch.read())
+        XCTAssertGreaterThan(r.footprint, 1 << 20)
+        XCTAssertGreaterThanOrEqual(r.graphics, 0)
+        XCTAssertLessThanOrEqual(r.graphics, r.footprint)
+    }
+
+    func testALogLineSaysWhenWhatAndHowMuch() {
+        let line = MemoryWatch.line(.init(footprint: 526 << 20, graphics: 258 << 20), event: "woke", at: Date(timeIntervalSince1970: 0))
+        XCTAssertEqual(line, "1970-01-01T00:00:00Z footprint=526MB graphics=258MB woke")
+    }
+
+    func testTrimmingKeepsTheNewerHalfFromAWholeLine() {
+        let data = Data((1...100).map { "line \($0)\n" }.joined().utf8)
+        let kept = String(decoding: MemoryWatch.trimmed(data), as: UTF8.self)
+        XCTAssertTrue(kept.hasSuffix("line 100\n"))
+        XCTAssertTrue(kept.hasPrefix("line "), "starts at a whole line")
+        XCTAssertLessThan(kept.utf8.count, data.count / 2 + 10)
+    }
+}

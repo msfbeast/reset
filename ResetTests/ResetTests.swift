@@ -10,6 +10,24 @@ final class PricingTests: XCTestCase {
         XCTAssertEqual(Pricing.cost(p, input: 1_000_000, cw5: 1_000_000, cw1h: 1_000_000, cacheRead: 1_000_000, output: 1_000_000), 37.2, accuracy: 1e-9)
     }
 
+    /// 5.6 models kept 5.5's prices; both once fell through to an older, pricier line.
+    func testFiveSixModelsPriceLikeFiveFive() {
+        for (new, old) in [("claude-opus-5-6", "claude-opus-5-5"), ("claude-sonnet-5-6", "claude-sonnet-5-5"),
+                           ("claude-opus-5-6[1m]", "claude-opus-5-5")] {
+            let a = Pricing.claude(new)!, b = Pricing.claude(old)!
+            XCTAssertEqual([a.input, a.cacheWrite5m, a.cacheWrite1h, a.cacheRead, a.output],
+                           [b.input, b.cacheWrite5m, b.cacheWrite1h, b.cacheRead, b.output], new)
+        }
+    }
+
+    /// Only a full rescan reloads from disk; the handful of files an ordinary scan parses doesn't.
+    func testOnlyAFullRescanCompacts() {
+        XCTAssertFalse(ClaudeUsageScanner.shouldCompact(parsed: 0))
+        XCTAssertFalse(ClaudeUsageScanner.shouldCompact(parsed: 12))
+        XCTAssertTrue(ClaudeUsageScanner.shouldCompact(parsed: ClaudeUsageScanner.compactAfter))
+        XCTAssertTrue(ClaudeUsageScanner.shouldCompact(parsed: 7_000))
+    }
+
     func testSonnet55CacheReadIsTenCents() {
         XCTAssertEqual(Pricing.claude("claude-sonnet-5-5")!.cacheRead, 0.10)
     }

@@ -18,12 +18,15 @@ enum Pricing {
         let m = model.lowercased().replacingOccurrences(of: "[1m]", with: "")
         if m.contains("fable-5-1") || m.contains("mythos") { return Price(input: 10, cacheWrite5m: 12.5, cacheWrite1h: 20, cacheRead: 0.25, output: 50) }
         if m.contains("fable") { return Price(input: 10, cacheWrite5m: 12.5, cacheWrite1h: 20, cacheRead: 1, output: 50) }
-        if m.contains("opus-5-5") { return Price(input: 4, cacheWrite5m: 5, cacheWrite1h: 8, cacheRead: 0.2, output: 20) }
+        /// Opus 5.6 kept 5.5's prices. Without its own line it fell through to the generic Opus price ($5/$25, cache
+        /// reads $0.50) and overstated it by close to half.
+        if m.contains("opus-5-6") || m.contains("opus-5-5") { return Price(input: 4, cacheWrite5m: 5, cacheWrite1h: 8, cacheRead: 0.2, output: 20) }
         if m.contains("opus-4-1") || m.contains("opus-4-0") || m == "claude-opus-4" || m.contains("opus-4-2025") {
             return Price(input: 15, cacheWrite5m: 18.75, cacheWrite1h: 30, cacheRead: 1.5, output: 75)
         }
         if m.contains("opus") { return Price(input: 5, cacheWrite5m: 6.25, cacheWrite1h: 10, cacheRead: 0.5, output: 25) }
-        if m.contains("sonnet-5-5") { return Price(input: 2, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.1, output: 10) }
+        /// Sonnet 5.6 kept 5.5's prices; "sonnet-5" below would give it Sonnet 5's $0.20 cache reads.
+        if m.contains("sonnet-5-6") || m.contains("sonnet-5-5") { return Price(input: 2, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.1, output: 10) }
         if m.contains("sonnet-5") { return Price(input: 2, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.2, output: 10) }
         if m.contains("sonnet") { return Price(input: 3, cacheWrite5m: 3.75, cacheWrite1h: 6, cacheRead: 0.3, output: 15) }
         if m.contains("haiku-5-5") {

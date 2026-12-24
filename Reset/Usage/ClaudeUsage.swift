@@ -124,9 +124,10 @@ final class ClaudeUsageScanner {
         // v3: cache writes on multi-iteration responses are counted in full; cached numbers from v2 would keep the gap.
         try? FileManager.default.removeItem(at: dir.appendingPathComponent("claude-usage-cache-v2.json"))
         try? FileManager.default.removeItem(at: dir.appendingPathComponent("claude-usage-cache-v3.json"))
-        for old in 4...5 { try? FileManager.default.removeItem(at: dir.appendingPathComponent("claude-usage-cache-v\(old).json")) }
+        for old in 4...6 { try? FileManager.default.removeItem(at: dir.appendingPathComponent("claude-usage-cache-v\(old).json")) }
         // v6: also each response's transcript file and tool ids, failed tool calls and compactions, for Waste.
-        return dir.appendingPathComponent("claude-usage-cache-v6.json")
+        // v7: Opus 5.6 and Sonnet 5.6 got their own (lower) prices; costs are cached per response, so v6's stay too high.
+        return dir.appendingPathComponent("claude-usage-cache-v7.json")
     }()
     private var loadedDisk = false
     /// Saving rewrites the whole cache (about 50 MB of JSON for a month of heavy use), and some transcript grows
@@ -151,8 +152,39 @@ final class ClaudeUsageScanner {
     /// Called with the number of files parsed so far during a scan that has real work to do.
     var progress: ((Int) -> Void)?
 
+    /// A scan that parsed at least this many files was a full rescan (a first run, or a cache version change).
+    /// An ordinary scan parses a handful.
+    static let compactAfter = 200
+
+    /// Whether a scan that parsed this many files should be followed by a reload from disk (see `scan`).
+    static func shouldCompact(parsed: Int) -> Bool { parsed >= compactAfter }
+
+    /// Files parsed by the last pass.
+    private var lastParsed = 0
+
+    /// After a full rescan, the results that survive end up scattered across the pages the parsing filled: on one Mac,
+    /// 65 MB of live data held 420 MB of pages that nothing could hand back (87% fragmented), until a restart. So a big
+    /// scan saves the cache, drops every copy, gives the emptied pages back, and reads the cache back from disk,
+    /// packed tight, as a restart does. If the save fails, the cache stays in memory and is used as it is.
     func scan(since: Date) -> Result {
+        do {
+            let r = scanOnce(since: since)
+            guard Self.shouldCompact(parsed: lastParsed) else { return r }
+            saveIfNeeded()
+            guard !unsaved else { return r }
+        }
+        cache = [:]
+        loadedDisk = false
+        // Usually macOS takes the emptied pages back on its own; this catches any it leaves with the allocator.
+        malloc_zone_pressure_relief(nil, 0)
+        let r = scanOnce(since: since)
+        MemoryWatch.log("full rescan, reloaded from disk")
+        return r
+    }
+
+    private func scanOnce(since: Date) -> Result {
         var done = 0
+        defer { lastParsed = done }
         if !loadedDisk {
             loadedDisk = true
             // The v1 cache had no read offsets; v2 replaces it.

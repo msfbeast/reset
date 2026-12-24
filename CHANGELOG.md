@@ -2,6 +2,12 @@
 
 The latest release is on the [Releases page](https://github.com/msfbeast/reset/releases/latest). Older builds are kept but not listed; this file is the history.
 
+## 0.3.30 — honest prices
+
+- Opus 5.6 is now priced correctly. It had no price of its own, so Reset gave it the older Opus price ($5/$25 per million, cache reads $0.50) instead of 5.5's ($4/$20, cache reads $0.20), and overstated it by about 45%. Sonnet 5.6 had the same problem with cache reads. Reset rescans your history once after updating, so past totals correct themselves.
+- After a full rescan (the first run, or the one-time rescan after an update like this one), Reset now reloads its saved data, as a restart would. It used to stay around 400–500 MB until the next restart; now it settles near 130 MB within a minute or two.
+- "Where your window went" now says its share is at API prices. Your plan's own meter may weigh token types differently (cache reads may count for less), so the share of your actual window can differ.
+
 ## 0.3.29 — a lighter dashboard
 
 - The dashboard now uses about 4 MB of graphics memory while it's open, down from about 260 MB. The half-circle window arc in the top card was making macOS draw the whole window on the GPU; it's now drawn a lighter way and looks the same. With the dashboard open, Reset uses about 220 MB in all instead of about 500 MB.

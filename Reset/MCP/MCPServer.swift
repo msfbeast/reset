@@ -41,7 +41,7 @@ enum MCPServer {
         case "initialize":
             let requested = params?["protocolVersion"] as? String ?? "2025-06-18"
             return result(["protocolVersion": requested, "capabilities": ["tools": [String: Any]()],
-                           "serverInfo": ["name": "reset", "version": "0.3.29"]])
+                           "serverInfo": ["name": "reset", "version": "0.3.30"]])
         case "tools/list":
             return result(["tools": tools])
         case "tools/call":
@@ -116,7 +116,7 @@ enum MCPServer {
         var out: [String: Any] = [
             "period_days": w.days, "spend_usd": w.spendUSD, "avoidable_usd": w.totalUSD,
             "avoidable_share_of_usage": w.share,
-            "note": "API list-price value. The break figure is an upper bound: it assumes the session would have carried on.",
+            "note": "API list-price value; the share is by API price, and the plan's own meter may weigh token types differently (cache reads may count for less). The break figure is an upper bound: it assumes the session would have carried on.",
             "buckets": w.buckets.map { ["kind": $0.kind, "title": $0.title, "usd": $0.usd, "count": $0.count, "tip": $0.tip,
                                         "counted_in_total": $0.inTotal] as [String: Any] },
         ]

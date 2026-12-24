@@ -185,7 +185,7 @@ struct ShareSheet: View {
         let breaks = r.bucket(.breaks).usd
         return .init(title: "My Claude Code, \(period)",
                      hero: onPlan ? "\(Int((r.share * 100).rounded()))%" : "$" + Int(r.total.rounded()).formatted(),
-                     line: onPlan ? "of my usage re-did work it didn't need to" : "spent re-doing work it didn't need to",
+                     line: onPlan ? "of my usage (at API prices) re-did work it didn't need to" : "spent re-doing work it didn't need to",
                      cause: breaks >= r.total / 2 ? "Mostly re-reading long sessions after a break" : "Context rebuilt mid-session, and tools failing in a row",
                      segments: [("Breaks", breaks, Color(hex: 0xFF8A2A)), ("Busts", r.bucket(.busts).usd, Color(hex: 0x9B7BFF)),
                                 ("Loops", r.bucket(.loops).usd, Color(hex: 0xFF5C3A))])

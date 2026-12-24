@@ -409,9 +409,10 @@ struct DashboardView: View {
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(onPlan ? "\(share)% of your usage" : Dash.money(r.total)).font(Dash.num(28, .light)).foregroundStyle(.white)
-                        Text(onPlan ? "\(Dash.money(r.total)) at API prices, at most" : "\(share)% of spend, at most").font(Dash.label).foregroundStyle(Dash.dim)
+                        Text(onPlan ? "at API prices: \(Dash.money(r.total)) of \(Dash.money(r.spend)), at most" : "\(share)% of spend, at most").font(Dash.label).foregroundStyle(Dash.dim)
                     }
-                    .help("Breaks assume you'd have carried on in the same session; some of that re-reading couldn't have been avoided, so this is an upper bound.")
+                    .help("Breaks assume you'd have carried on in the same session; some of that re-reading couldn't have been avoided, so this is an upper bound. "
+                          + "The share is by API price. Your plan's meter may weigh token types differently (cache reads may count for less), so the share of your window can differ.")
                 }
                 if r.spend == 0 {
                     Text(usage.loading ? "Reading your sessions…" : "Nothing in this range yet").font(.system(size: 13)).foregroundStyle(Dash.dim)

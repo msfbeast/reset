@@ -2,6 +2,10 @@
 
 The latest release is on the [Releases page](https://github.com/msfbeast/reset/releases/latest). Older builds are kept but not listed; this file is the history.
 
+## 0.3.31 — a lighter menu
+
+- Opening the menu no longer costs about 260 MB. The "Today" window bar was drawn in a way that put the whole menu on the GPU, from the first time it opened until Reset quit. It's now drawn a lighter way and looks the same. Reset stays around 130 MB after opening the menu, instead of about 420 MB.
+
 ## 0.3.30 — honest prices
 
 - Opus 5.6 is now priced correctly. It had no price of its own, so Reset gave it the older Opus price ($5/$25 per million, cache reads $0.50) instead of 5.5's ($4/$20, cache reads $0.20), and overstated it by about 45%. Sonnet 5.6 had the same problem with cache reads. Reset rescans your history once after updating, so past totals correct themselves.

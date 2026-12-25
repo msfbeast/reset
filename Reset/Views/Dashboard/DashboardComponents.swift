@@ -151,54 +151,92 @@ struct WindowBarcode: View {
     var showLabels = true
     var rowHeight: CGFloat = 22
 
+    /// One mark in the barcode, in the view's coordinates.
+    struct Mark: Identifiable {
+        enum Kind { case track, filled, outlined, limit, now }
+        let id: Int
+        let kind: Kind
+        let rect: CGRect
+    }
+
+    /// Every row background, window, limit tip and the "now" line, laid out for a view this size.
+    static func marks(_ windows: [UsageWindow], days: Int, rowHeight: CGFloat, labelW: CGFloat, hoursH: CGFloat,
+                      size: CGSize, now: Date = Date()) -> [Mark] {
+        let cal = Calendar.current
+        let plotW = size.width - labelW
+        let rowGap = (size.height - hoursH - CGFloat(days) * rowHeight) / CGFloat(max(1, days - 1))
+        let today = cal.startOfDay(for: now)
+        var out: [Mark] = []
+        func add(_ k: Mark.Kind, _ r: CGRect) { out.append(Mark(id: out.count, kind: k, rect: r)) }
+        for i in 0..<days {
+            let day = cal.date(byAdding: .day, value: i - (days - 1), to: today)!
+            let y = CGFloat(i) * (rowHeight + rowGap)
+            add(.track, CGRect(x: labelW, y: y, width: plotW, height: rowHeight))
+            let dayEnd = day.addingTimeInterval(86400)
+            for w in windows where w.end > day && w.start < dayEnd {
+                let s = max(w.start, day), e = min(w.end, dayEnd)
+                let x0 = labelW + plotW * CGFloat(s.timeIntervalSince(day) / 86400)
+                let x1 = labelW + plotW * CGFloat(e.timeIntervalSince(day) / 86400)
+                let r = CGRect(x: x0 + 1, y: y + 1, width: max(2, x1 - x0 - 2), height: rowHeight - 2)
+                add(w.autoStart ? .outlined : .filled, r)
+                if w.hitLimit, e == w.end { add(.limit, CGRect(x: r.maxX - 6, y: r.minY, width: 6, height: r.height)) }
+            }
+            if cal.isDateInToday(day) {
+                let x = labelW + plotW * CGFloat(now.timeIntervalSince(day) / 86400)
+                add(.now, CGRect(x: x, y: y - 4, width: 0, height: rowHeight + 8))
+            }
+        }
+        return out
+    }
+
     var body: some View {
-        Canvas { ctx, size in
-            let cal = Calendar.current
+        // Shapes, not a Canvas (see WindowArc). The menu shows this barcode, and its Canvas put the menu's window on
+        // the GPU: about 260 MB of graphics memory from the first time the menu opened, kept after it closed.
+        GeometryReader { g in
             let labelW: CGFloat = showLabels ? 44 : 0
             let hoursH: CGFloat = showLabels ? 18 : 0
-            let plotW = size.width - labelW
+            let size = g.size
             let rowGap = (size.height - hoursH - CGFloat(days) * rowHeight) / CGFloat(max(1, days - 1))
-            let today = cal.startOfDay(for: Date())
-            let df = DateFormatter(); df.dateFormat = "EEE"
-            for i in 0..<days {
-                let day = cal.date(byAdding: .day, value: i - (days - 1), to: today)!
-                let y = CGFloat(i) * (rowHeight + rowGap)
+            let today = Calendar.current.startOfDay(for: Date())
+            ZStack(alignment: .topLeading) {
+                ForEach(Self.marks(windows, days: days, rowHeight: rowHeight, labelW: labelW, hoursH: hoursH, size: size)) { m in
+                    switch m.kind {
+                    case .track: RoundedRect(rect: m.rect, radius: 5).fill(Color.white.opacity(0.04))
+                    case .filled: RoundedRect(rect: m.rect, radius: 5).fill(Dash.claude.opacity(0.85))
+                    case .outlined: RoundedRect(rect: m.rect, radius: 5).stroke(Dash.claude, lineWidth: 1.5)
+                    case .limit: RoundedRect(rect: m.rect, radius: 2).fill(Color(hex: 0xFF5C3A))
+                    case .now: VLine(rect: m.rect).stroke(.white, lineWidth: 1.5)
+                    }
+                }
                 if showLabels {
-                    ctx.draw(Text(df.string(from: day)).font(.system(size: 11)).foregroundColor(Dash.dim),
-                             at: CGPoint(x: 0, y: y + rowHeight / 2), anchor: .leading)
-                }
-                let row = CGRect(x: labelW, y: y, width: plotW, height: rowHeight)
-                ctx.fill(Path(roundedRect: row, cornerRadius: 5), with: .color(Color.white.opacity(0.04)))
-                let dayEnd = day.addingTimeInterval(86400)
-                for w in windows where w.end > day && w.start < dayEnd {
-                    let s = max(w.start, day), e = min(w.end, dayEnd)
-                    let x0 = labelW + plotW * CGFloat(s.timeIntervalSince(day) / 86400)
-                    let x1 = labelW + plotW * CGFloat(e.timeIntervalSince(day) / 86400)
-                    let r = CGRect(x: x0 + 1, y: y + 1, width: max(2, x1 - x0 - 2), height: rowHeight - 2)
-                    let shape = Path(roundedRect: r, cornerRadius: 5)
-                    if w.autoStart {
-                        ctx.stroke(shape, with: .color(Dash.claude), lineWidth: 1.5)
-                    } else {
-                        ctx.fill(shape, with: .color(Dash.claude.opacity(0.85)))
+                    let df: DateFormatter = { let f = DateFormatter(); f.dateFormat = "EEE"; return f }()
+                    ForEach(0..<days, id: \.self) { i in
+                        let day = Calendar.current.date(byAdding: .day, value: i - (days - 1), to: today)!
+                        Text(df.string(from: day)).font(.system(size: 11)).foregroundColor(Dash.dim).fixedSize()
+                            .frame(height: rowHeight, alignment: .leading)
+                            .offset(y: CGFloat(i) * (rowHeight + rowGap))
                     }
-                    if w.hitLimit, e == w.end {
-                        ctx.fill(Path(roundedRect: CGRect(x: r.maxX - 6, y: r.minY, width: 6, height: r.height), cornerRadius: 2),
-                                 with: .color(Color(hex: 0xFF5C3A)))
+                    ForEach([0, 6, 12, 18], id: \.self) { h in
+                        Text(Fmt.hourLabel(h)).font(.system(size: 10)).foregroundColor(Dash.faint).fixedSize()
+                            .frame(height: 12, alignment: .leading)
+                            .offset(x: labelW + (size.width - labelW) * CGFloat(h) / 24, y: size.height - 12)
                     }
                 }
-                if cal.isDateInToday(day) {
-                    let x = labelW + plotW * CGFloat(Date().timeIntervalSince(day) / 86400)
-                    var p = Path(); p.move(to: CGPoint(x: x, y: y - 4)); p.addLine(to: CGPoint(x: x, y: y + rowHeight + 4))
-                    ctx.stroke(p, with: .color(.white), lineWidth: 1.5)
-                }
             }
-            if showLabels {
-                let y = size.height - 6
-                for (h, label) in [0, 6, 12, 18].map({ ($0, Fmt.hourLabel($0)) }) {
-                    ctx.draw(Text(label).font(.system(size: 10)).foregroundColor(Dash.faint),
-                             at: CGPoint(x: labelW + plotW * CGFloat(h) / 24, y: y), anchor: .leading)
-                }
-            }
+        }
+    }
+
+    /// A rounded rectangle at a fixed place in the view.
+    private struct RoundedRect: Shape {
+        var rect: CGRect, radius: CGFloat
+        func path(in _: CGRect) -> Path { Path(roundedRect: rect, cornerRadius: radius) }
+    }
+
+    /// A vertical line down the middle of `rect`, which has no width.
+    private struct VLine: Shape {
+        var rect: CGRect
+        func path(in _: CGRect) -> Path {
+            var p = Path(); p.move(to: CGPoint(x: rect.minX, y: rect.minY)); p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY)); return p
         }
     }
 }
